@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CortexTrace - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        body {
+            background: #f8fafc;
+        }
+        
+        .sidebar {
+            background: #ffffff;
+            border-right: 1px solid #e2e8f0;
+        }
+        
+        .nav-item {
+            transition: all 0.2s ease;
+        }
+        
+        .nav-item:hover {
+            background: #f1f5f9;
+            color: #3b82f6;
+        }
+        
+        .nav-item.active {
+            background: #eff6ff;
+            color: #3b82f6;
+            border-left: 3px solid #3b82f6;
+        }
+        
+        .stat-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            transition: all 0.2s ease;
+        }
+        
+        .stat-card:hover {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            transform: translateY(-1px);
+        }
+        
+        .table-row:hover {
+            background: #f8fafc;
+        }
+        
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+        
+        .badge-success {
+            background: #dcfce7;
+            color: #166534;
+        }
+        
+        .badge-error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .badge-pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+        
+        .search-input {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            transition: all 0.2s ease;
+        }
+        
+        .search-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+    </style>
+</head>
+<body class="h-screen overflow-hidden" x-data="dashboardApp()">
+    <div class="flex h-full">
+        <!-- Sidebar -->
+        <div class="sidebar w-64 h-full flex flex-col">
+            <!-- Logo -->
+            <div class="p-6 border-b border-gray-200">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-chart-line text-white text-sm"></i>
+                    </div>
+                    <h1 class="text-lg font-semibold text-gray-900">CortexTrace</h1>
+                </div>
+            </div>
+            
+            <!-- Navigation -->
+            <nav class="flex-1 p-4">
+                <div class="space-y-1">
+                    <div class="nav-item active px-3 py-2 rounded-lg cursor-pointer flex items-center space-x-3" 
+                         @click="setActiveView('dashboard')">
+                        <i class="fas fa-home w-5"></i>
+                        <span class="text-sm font-medium">Dashboard</span>
+                    </div>
+                    
+                    <div class="nav-item px-3 py-2 rounded-lg cursor-pointer flex items-center space-x-3" 
+                         @click="setActiveView('traces')">
+                        <i class="fas fa-stream w-5"></i>
+                        <span class="text-sm font-medium">Traces</span>
+                    </div>
+                    
+                    <div class="nav-item px-3 py-2 rounded-lg cursor-pointer flex items-center space-x-3" 
+                         @click="setActiveView('replay')">
+                        <i class="fas fa-redo w-5"></i>
+                        <span class="text-sm font-medium">Replay</span>
+                    </div>
+                    
+                    <div class="nav-item px-3 py-2 rounded-lg cursor-pointer flex items-center space-x-3" 
+                         @click="setActiveView('monitoring')">
+                        <i class="fas fa-chart-bar w-5"></i>
+                        <span class="text-sm font-medium">Monitoring</span>
+                    </div>
+                </div>
+            </nav>
+            
+            <!-- User Section -->
+            <div class="p-4 border-t border-gray-200">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center">
+                        <span class="text-xs font-medium text-gray-600">A</span>
+                    </div>
+                    <div class="flex-1">
+                        <div class="text-sm font-medium text-gray-900">Admin User</div>
+                        <div class="text-xs text-gray-500">Administrator</div>
+                    </div>
+                    <button class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <!-- Header -->
+            <header class="bg-white border-b border-gray-200 px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-semibold text-gray-900" x-text="getPageTitle()"></h2>
+                        <p class="text-sm text-gray-500 mt-1">Monitor and analyze your application traces</p>
+                    </div>
+                    
+                    <div class="flex items-center space-x-4">
+                        <!-- Search -->
+                        <div class="relative">
+                            <input type="text" 
+                                   placeholder="Search..." 
+                                   class="search-input pl-9 pr-3 py-2 rounded-lg text-sm w-64"
+                                   x-model="searchQuery">
+                            <i class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+                        </div>
+                        
+                        <!-- Notifications -->
+                        <button class="relative p-2 text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-bell"></i>
+                            <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                        </button>
+                        
+                        <!-- Settings -->
+                        <button class="p-2 text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-cog"></i>
+                        </button>
+                    </div>
+                </div>
+            </header>
+            
+            <!-- Page Content -->
+            <main class="flex-1 overflow-auto p-6">
+                <!-- Dashboard View -->
+                <div x-show="activeView === 'dashboard'">
+                    <!-- Stats Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                        <div class="stat-card rounded-xl p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-stream text-blue-600"></i>
+                                </div>
+                                <span class="text-xs text-green-600 font-medium">+12%</span>
+                            </div>
+                            <div class="text-2xl font-bold text-gray-900" x-text="stats.totalTraces"></div>
+                            <div class="text-sm text-gray-500 mt-1">Total Traces</div>
+                        </div>
+                        
+                        <div class="stat-card rounded-xl p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-clock text-green-600"></i>
+                                </div>
+                                <span class="text-xs text-green-600 font-medium">-8%</span>
+                            </div>
+                            <div class="text-2xl font-bold text-gray-900" x-text="stats.avgResponseTime"></div>
+                            <div class="text-sm text-gray-500 mt-1">Avg Response Time</div>
+                        </div>
+                        
+                        <div class="stat-card rounded-xl p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-check-circle text-purple-600"></i>
+                                </div>
+                                <span class="text-xs text-green-600 font-medium">+5%</span>
+                            </div>
+                            <div class="text-2xl font-bold text-gray-900" x-text="stats.successRate"></div>
+                            <div class="text-sm text-gray-500 mt-1">Success Rate</div>
+                        </div>
+                        
+                        <div class="stat-card rounded-xl p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-server text-orange-600"></i>
+                                </div>
+                                <span class="text-xs text-gray-600 font-medium">Stable</span>
+                            </div>
+                            <div class="text-2xl font-bold text-gray-900" x-text="stats.systemHealth"></div>
+                            <div class="text-sm text-gray-500 mt-1">System Health</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Charts Section -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                        <!-- Trace Volume Chart -->
+                        <div class="bg-white rounded-xl p-6 border border-gray-200">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-lg font-semibold text-gray-900">Trace Volume</h3>
+                                <select class="text-sm border border-gray-200 rounded px-2 py-1">
+                                    <option>Last 7 days</option>
+                                    <option>Last 30 days</option>
+                                </select>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="volumeChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <!-- Response Time Chart -->
+                        <div class="bg-white rounded-xl p-6 border border-gray-200">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-lg font-semibold text-gray-900">Response Time</h3>
+                                <select class="text-sm border border-gray-200 rounded px-2 py-1">
+                                    <option>Last 7 days</option>
+                                    <option>Last 30 days</option>
+                                </select>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="responseChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Recent Traces Table -->
+                    <div class="bg-white rounded-xl border border-gray-200">
+                        <div class="p-6 border-b border-gray-200">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-lg font-semibold text-gray-900">Recent Traces</h3>
+                                <button class="text-sm text-blue-600 hover:text-blue-700 font-medium">
+                                    View all
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="overflow-x-auto">
+                            <table class="w-full">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200">
+                                    <template x-for="trace in recentTraces" :key="trace.id">
+                                        <tr class="table-row">
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <div class="text-sm font-medium text-gray-900" x-text="trace.name"></div>
+                                                <div class="text-sm text-gray-500" x-text="trace.traceId"></div>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <span class="px-2 py-1 text-xs font-medium rounded-full" 
+                                                      :class="getBadgeClass(trace.status)"
+                                                      x-text="trace.status"></span>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900" x-text="trace.duration"></td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500" x-text="trace.time"></td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                                <button class="text-blue-600 hover:text-blue-900 mr-3">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                                <button class="text-gray-600 hover:text-gray-900">
+                                                    <i class="fas fa-ellipsis-h"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Traces View -->
+                <div x-show="activeView === 'traces'">
+                    <div class="bg-white rounded-xl border border-gray-200">
+                        <div class="p-6 border-b border-gray-200">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-lg font-semibold text-gray-900">All Traces</h3>
+                                <div class="flex items-center space-x-3">
+                                    <select class="text-sm border border-gray-200 rounded px-3 py-2">
+                                        <option>All Types</option>
+                                        <option>LLM Call</option>
+                                        <option>Tool Call</option>
+                                        <option>Side Effect</option>
+                                    </select>
+                                    <button class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">
+                                        <i class="fas fa-plus mr-2"></i>New Trace
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="overflow-x-auto">
+                            <table class="w-full">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Trace ID</th>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Timestamp</th>
+                                        <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200">
+                                    <template x-for="trace in allTraces" :key="trace.id">
+                                        <tr class="table-row">
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-900" x-text="trace.traceId"></td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900" x-text="trace.name"></td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900" x-text="trace.type"></td>
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <span class="px-2 py-1 text-xs font-medium rounded-full" 
+                                                      :class="getBadgeClass(trace.status)"
+                                                      x-text="trace.status"></span>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900" x-text="trace.duration"></td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500" x-text="trace.timestamp"></td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                                <button class="text-blue-600 hover:text-blue-900 mr-3">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                                <button class="text-green-600 hover:text-green-900 mr-3">
+                                                    <i class="fas fa-redo"></i>
+                                                </button>
+                                                <button class="text-red-600 hover:text-red-900">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Replay View -->
+                <div x-show="activeView === 'replay'">
+                    <div class="bg-white rounded-xl border border-gray-200 p-12 text-center">
+                        <i class="fas fa-redo text-6xl text-gray-300 mb-4"></i>
+                        <h3 class="text-lg font-semibold text-gray-900 mb-2">Trace Replay</h3>
+                        <p class="text-gray-500 mb-6">Replay and analyze trace executions</p>
+                        <button class="btn-primary px-6 py-2 rounded-lg font-medium">
+                            Start New Replay
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Monitoring View -->
+                <div x-show="activeView === 'monitoring'">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white rounded-xl border border-gray-200 p-6">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-4">System Metrics</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex items-center justify-between mb-2">
+                                        <span class="text-sm text-gray-600">CPU Usage</span>
+                                        <span class="text-sm font-medium text-gray-900">45%</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-2">
+                                        <div class="bg-green-500 h-2 rounded-full" style="width: 45%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between mb-2">
+                                        <span class="text-sm text-gray-600">Memory Usage</span>
+                                        <span class="text-sm font-medium text-gray-900">68%</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-2">
+                                        <div class="bg-yellow-500 h-2 rounded-full" style="width: 68%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between mb-2">
+                                        <span class="text-sm text-gray-600">Disk Usage</span>
+                                        <span class="text-sm font-medium text-gray-900">32%</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-2">
+                                        <div class="bg-blue-500 h-2 rounded-full" style="width: 32%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-white rounded-xl border border-gray-200 p-6">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-4">Recent Alerts</h3>
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between p-3 bg-yellow-50 rounded-lg">
+                                    <div class="flex items-center space-x-3">
+                                        <i class="fas fa-exclamation-triangle text-yellow-600"></i>
+                                        <div>
+                                            <div class="text-sm font-medium text-gray-900">High Memory Usage</div>
+                                            <div class="text-xs text-gray-500">Memory usage exceeded 65%</div>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs text-gray-500">2m ago</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <script>
+        function dashboardApp() {
+            return {
+                activeView: 'dashboard',
+                searchQuery: '',
+                stats: {
+                    totalTraces: '1,234',
+                    avgResponseTime: '245ms',
+                    successRate: '98.5%',
+                    systemHealth: 'Good'
+                },
+                recentTraces: [
+                    {
+                        id: 1,
+                        name: 'User Authentication Flow',
+                        traceId: 'trace_001',
+                        status: 'success',
+                        duration: '234ms',
+                        time: '2 mins ago'
+                    },
+                    {
+                        id: 2,
+                        name: 'Payment Processing',
+                        traceId: 'trace_002',
+                        status: 'success',
+                        duration: '567ms',
+                        time: '5 mins ago'
+                    },
+                    {
+                        id: 3,
+                        name: 'Data Export Job',
+                        traceId: 'trace_003',
+                        status: 'error',
+                        duration: '1.2s',
+                        time: '8 mins ago'
+                    },
+                    {
+                        id: 4,
+                        name: 'API Request Handler',
+                        traceId: 'trace_004',
+                        status: 'success',
+                        duration: '123ms',
+                        time: '12 mins ago'
+                    },
+                    {
+                        id: 5,
+                        name: 'Database Query',
+                        traceId: 'trace_005',
+                        status: 'pending',
+                        duration: '45ms',
+                        time: '15 mins ago'
+                    }
+                ],
+                allTraces: [
+                    {
+                        id: 1,
+                        traceId: 'trace_001',
+                        name: 'User Authentication Flow',
+                        type: 'LLM Call',
+                        status: 'success',
+                        duration: '234ms',
+                        timestamp: '2024-01-01 10:30:00'
+                    },
+                    {
+                        id: 2,
+                        traceId: 'trace_002',
+                        name: 'Payment Processing',
+                        type: 'Tool Call',
+                        status: 'success',
+                        duration: '567ms',
+                        timestamp: '2024-01-01 10:28:00'
+                    },
+                    {
+                        id: 3,
+                        traceId: 'trace_003',
+                        name: 'Data Export Job',
+                        type: 'Side Effect',
+                        status: 'error',
+                        duration: '1.2s',
+                        timestamp: '2024-01-01 10:25:00'
+                    },
+                    {
+                        id: 4,
+                        traceId: 'trace_004',
+                        name: 'API Request Handler',
+                        type: 'LLM Call',
+                        status: 'success',
+                        duration: '123ms',
+                        timestamp: '2024-01-01 10:22:00'
+                    },
+                    {
+                        id: 5,
+                        traceId: 'trace_005',
+                        name: 'Database Query',
+                        type: 'Tool Call',
+                        status: 'pending',
+                        duration: '45ms',
+                        timestamp: '2024-01-01 10:20:00'
+                    }
+                ],
+                
+                init() {
+                    this.initCharts();
+                    this.loadRealTimeData();
+                },
+                
+                setActiveView(view) {
+                    this.activeView = view;
+                },
+                
+                getPageTitle() {
+                    const titles = {
+                        'dashboard': 'Dashboard',
+                        'traces': 'Traces',
+                        'replay': 'Replay',
+                        'monitoring': 'Monitoring'
+                    };
+                    return titles[this.activeView] || 'Dashboard';
+                },
+                
+                getBadgeClass(status) {
+                    const classes = {
+                        'success': 'badge-success',
+                        'error': 'badge-error',
+                        'pending': 'badge-pending'
+                    };
+                    return classes[status] || 'badge-pending';
+                },
+                
+                initCharts() {
+                    // Volume Chart
+                    const volumeCtx = document.getElementById('volumeChart');
+                    if (volumeCtx) {
+                        new Chart(volumeCtx, {
+                            type: 'line',
+                            data: {
+                                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                                datasets: [{
+                                    label: 'Traces',
+                                    data: [120, 190, 300, 500, 200, 300, 450],
+                                    borderColor: '#3b82f6',
+                                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                                    tension: 0.4,
+                                    fill: true
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: {
+                                        display: false
+                                    }
+                                },
+                                scales: {
+                                    x: {
+                                        grid: {
+                                            display: false
+                                        }
+                                    },
+                                    y: {
+                                        beginAtZero: true,
+                                        grid: {
+                                            borderDash: [2, 2]
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    }
+                    
+                    // Response Time Chart
+                    const responseCtx = document.getElementById('responseChart');
+                    if (responseCtx) {
+                        new Chart(responseCtx, {
+                            type: 'bar',
+                            data: {
+                                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                                datasets: [{
+                                    label: 'Response Time (ms)',
+                                    data: [234, 267, 245, 289, 234, 256, 245],
+                                    backgroundColor: '#10b981'
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: {
+                                        display: false
+                                    }
+                                },
+                                scales: {
+                                    x: {
+                                        grid: {
+                                            display: false
+                                        }
+                                    },
+                                    y: {
+                                        beginAtZero: true,
+                                        grid: {
+                                            borderDash: [2, 2]
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    }
+                },
+                
+                loadRealTimeData() {
+                    // Simulate real-time updates
+                    setInterval(() => {
+                        const current = parseInt(this.stats.totalTraces.replace(',', ''));
+                        this.stats.totalTraces = (current + Math.floor(Math.random() * 3)).toLocaleString();
+                    }, 5000);
+                }
+            };
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</body>
+</html>

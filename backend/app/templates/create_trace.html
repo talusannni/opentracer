@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Trace - CortexTrace</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --success: #10b981;
+            --error: #ef4444;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+            --gray-50: #f9fafb;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-300: #d1d5db;
+            --gray-400: #9ca3af;
+            --gray-500: #6b7280;
+            --gray-600: #4b5563;
+            --gray-700: #374151;
+            --gray-800: #1f2937;
+            --gray-900: #111827;
+            --shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
+            --shadow-lg: 0 10px 25px rgba(0,0,0,0.15);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--gray-50);
+            color: var(--gray-900);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        .header {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--gray-900);
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: var(--gray-200);
+            color: var(--gray-700);
+        }
+
+        .btn-secondary:hover {
+            background: var(--gray-300);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+            transform: translateY(-1px);
+        }
+
+        /* Form */
+        .form-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .form-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--gray-200);
+        }
+
+        .form-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--gray-900);
+        }
+
+        .form-body {
+            padding: 24px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .form-label {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--gray-700);
+        }
+
+        .form-label.required::after {
+            content: " *";
+            color: var(--error);
+        }
+
+        .form-input,
+        .form-select,
+        .form-textarea {
+            padding: 10px 12px;
+            border: 1px solid var(--gray-300);
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+            font-family: inherit;
+        }
+
+        .form-input:focus,
+        .form-select:focus,
+        .form-textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        .form-textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .form-help {
+            font-size: 12px;
+            color: var(--gray-500);
+        }
+
+        /* JSON Editor */
+        .json-editor {
+            position: relative;
+        }
+
+        .json-textarea {
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            background: var(--gray-900);
+            color: var(--gray-100);
+            border: 1px solid var(--gray-300);
+            border-radius: 6px;
+            padding: 12px;
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .json-textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        .json-error {
+            color: var(--error);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        .json-valid {
+            color: var(--success);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        /* Form Actions */
+        .form-actions {
+            padding: 20px;
+            border-top: 1px solid var(--gray-200);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .form-buttons {
+            display: flex;
+            gap: 12px;
+        }
+
+        /* Templates */
+        .templates-section {
+            background: var(--gray-50);
+            border: 1px solid var(--gray-200);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+
+        .templates-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--gray-900);
+            margin-bottom: 12px;
+        }
+
+        .template-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+        }
+
+        .template-card {
+            background: white;
+            border: 1px solid var(--gray-200);
+            border-radius: 6px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .template-card:hover {
+            border-color: var(--primary);
+            box-shadow: var(--shadow);
+            transform: translateY(-1px);
+        }
+
+        .template-title {
+            font-weight: 500;
+            color: var(--gray-900);
+            margin-bottom: 4px;
+        }
+
+        .template-description {
+            font-size: 12px;
+            color: var(--gray-500);
+        }
+
+        /* Loading and States */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--gray-500);
+        }
+
+        .loading::before {
+            content: "⏳";
+            font-size: 24px;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .success-message {
+            background: #d1fae5;
+            color: #065f46;
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid #a7f3d0;
+            margin-bottom: 20px;
+        }
+
+        .error-message {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid #fecaca;
+            margin-bottom: 20px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 16px;
+                align-items: flex-start;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .template-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1 class="header-title">Create New Trace</h1>
+            <div class="nav-buttons">
+                <a href="/api/v1/dashboard" class="btn btn-secondary">
+                    <span>🏠</span> Dashboard
+                </a>
+                <button class="btn btn-secondary" onclick="resetForm()">
+                    <span>🔄</span> Reset
+                </button>
+            </div>
+        </header>
+
+        <!-- Success/Error Messages -->
+        <div id="messages"></div>
+
+        <!-- Templates Section -->
+        <div class="templates-section">
+            <h3 class="templates-title">Quick Templates</h3>
+            <div class="template-grid">
+                <div class="template-card" onclick="applyTemplate('llm_call')">
+                    <div class="template-title">🤖 LLM Call</div>
+                    <div class="template-description">OpenAI, Claude, or other LLM interactions</div>
+                </div>
+                <div class="template-card" onclick="applyTemplate('tool_call')">
+                    <div class="template-title">🔧 Tool Call</div>
+                    <div class="template-description">API calls, database queries, external services</div>
+                </div>
+                <div class="template-card" onclick="applyTemplate('side_effect')">
+                    <div class="template-title">⚡ Side Effect</div>
+                    <div class="template-description">File operations, logging, notifications</div>
+                </div>
+                <div class="template-card" onclick="applyTemplate('error_case')">
+                    <div class="template-title">❌ Error Case</div>
+                    <div class="template-description">Failed operation with error details</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form -->
+        <div class="form-container">
+            <div class="form-header">
+                <h2 class="form-title">Trace Details</h2>
+            </div>
+            
+            <form id="traceForm" class="form-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label required" for="traceId">Trace ID</label>
+                        <input type="text" id="traceId" name="trace_id" class="form-input" required>
+                        <div class="form-help">Unique identifier for this trace</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label required" for="spanId">Span ID</label>
+                        <input type="text" id="spanId" name="span_id" class="form-input" required>
+                        <div class="form-help">Unique identifier for this specific step</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="parentSpanId">Parent Span ID</label>
+                        <input type="text" id="parentSpanId" name="parent_span_id" class="form-input">
+                        <div class="form-help">Optional: Parent step identifier</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label required" for="type">Type</label>
+                        <select id="type" name="type" class="form-select" required>
+                            <option value="">Select type...</option>
+                            <option value="llm_call">LLM Call</option>
+                            <option value="tool_call">Tool Call</option>
+                            <option value="side_effect">Side Effect</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label required" for="name">Name</label>
+                        <input type="text" id="name" name="name" class="form-input" required>
+                        <div class="form-help">Descriptive name for this step</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label required" for="status">Status</label>
+                        <select id="status" name="status" class="form-select" required>
+                            <option value="">Select status...</option>
+                            <option value="success">Success</option>
+                            <option value="error">Error</option>
+                            <option value="pending">Pending</option>
+                            <option value="timeout">Timeout</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label class="form-label" for="timestamp">Timestamp</label>
+                        <input type="datetime-local" id="timestamp" name="timestamp" class="form-input">
+                        <div class="form-help">Optional: Leave empty for current time</div>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label class="form-label" for="input">Input Data (JSON)</label>
+                        <div class="json-editor">
+                            <textarea id="input" name="input" class="json-textarea" placeholder='{"prompt": "Hello, world!"}'></textarea>
+                            <div id="inputValidation"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label class="form-label" for="output">Output Data (JSON)</label>
+                        <div class="json-editor">
+                            <textarea id="output" name="output" class="json-textarea" placeholder='{"response": "Hello! How can I help you?"}'></textarea>
+                            <div id="outputValidation"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label class="form-label" for="extra">Extra Metadata (JSON)</label>
+                        <div class="json-editor">
+                            <textarea id="extra" name="extra" class="json-textarea" placeholder='{"model": "gpt-4", "tokens": 150}'></textarea>
+                            <div id="extraValidation"></div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            <div class="form-actions">
+                <div class="form-info">
+                    <span id="formStatus">Fill in the form and click "Create Trace"</span>
+                </div>
+                <div class="form-buttons">
+                    <button type="button" class="btn btn-secondary" onclick="resetForm()">Clear</button>
+                    <button type="button" class="btn btn-primary" onclick="previewTrace()">Preview</button>
+                    <button type="submit" form="traceForm" class="btn btn-success">Create Trace</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let authToken = '';
+
+        // Check authentication and redirect to login if needed
+        function checkAuth() {
+            const token = localStorage.getItem('cortextrace_token');
+            if (token) {
+                authToken = token;
+                updateFormStatus('Ready to create trace');
+            } else {
+                // Redirect to login page
+                window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname);
+            }
+        }
+
+        // Templates
+        function applyTemplate(templateType) {
+            const templates = {
+                llm_call: {
+                    name: 'OpenAI GPT-4 Call',
+                    type: 'llm_call',
+                    status: 'success',
+                    input: { prompt: 'What is the meaning of life?' },
+                    output: { response: 'The meaning of life is a philosophical question...' },
+                    extra: { model: 'gpt-4', temperature: 0.7, tokens: 150 }
+                },
+                tool_call: {
+                    name: 'Database Query',
+                    type: 'tool_call',
+                    status: 'success',
+                    input: { query: 'SELECT * FROM users WHERE active = true' },
+                    output: { results: [{ id: 1, name: 'John', active: true }] },
+                    extra: { database: 'postgres', duration_ms: 45 }
+                },
+                side_effect: {
+                    name: 'File Write Operation',
+                    type: 'side_effect',
+                    status: 'success',
+                    input: { filename: 'output.txt', content: 'Hello, World!' },
+                    output: { bytes_written: 13, file_path: '/tmp/output.txt' },
+                    extra: { operation: 'write', user: 'system' }
+                },
+                error_case: {
+                    name: 'API Call Failed',
+                    type: 'tool_call',
+                    status: 'error',
+                    input: { url: 'https://api.example.com/data', method: 'GET' },
+                    output: { error: 'Connection timeout', status_code: 408 },
+                    extra: { timeout_ms: 5000, retry_count: 3 }
+                }
+            };
+
+            const template = templates[templateType];
+            if (template) {
+                document.getElementById('name').value = template.name;
+                document.getElementById('type').value = template.type;
+                document.getElementById('status').value = template.status;
+                document.getElementById('input').value = JSON.stringify(template.input, null, 2);
+                document.getElementById('output').value = JSON.stringify(template.output, null, 2);
+                document.getElementById('extra').value = JSON.stringify(template.extra, null, 2);
+                
+                // Generate unique IDs
+                const timestamp = Date.now();
+                document.getElementById('traceId').value = `trace-${timestamp}`;
+                document.getElementById('spanId').value = `span-${timestamp}`;
+                
+                validateAllJSON();
+                showMessage('Template applied successfully!', 'success');
+            }
+        }
+
+        // JSON Validation
+        function validateJSON(textareaId, validationId) {
+            const textarea = document.getElementById(textareaId);
+            const validation = document.getElementById(validationId);
+            const value = textarea.value.trim();
+
+            if (!value) {
+                validation.innerHTML = '';
+                return true;
+            }
+
+            try {
+                JSON.parse(value);
+                validation.innerHTML = '<div class="json-valid">✓ Valid JSON</div>';
+                return true;
+            } catch (error) {
+                validation.innerHTML = `<div class="json-error">✗ Invalid JSON: ${error.message}</div>`;
+                return false;
+            }
+        }
+
+        function validateAllJSON() {
+            const inputValid = validateJSON('input', 'inputValidation');
+            const outputValid = validateJSON('output', 'outputValidation');
+            const extraValid = validateJSON('extra', 'extraValidation');
+            return inputValid && outputValid && extraValid;
+        }
+
+        // Form Actions
+        function resetForm() {
+            document.getElementById('traceForm').reset();
+            document.getElementById('inputValidation').innerHTML = '';
+            document.getElementById('outputValidation').innerHTML = '';
+            document.getElementById('extraValidation').innerHTML = '';
+            clearMessages();
+            updateFormStatus('Form reset - ready to create new trace');
+        }
+
+        function previewTrace() {
+            if (!validateAllJSON()) {
+                showError('Please fix JSON validation errors before previewing.');
+                return;
+            }
+
+            const formData = new FormData(document.getElementById('traceForm'));
+            const traceData = Object.fromEntries(formData.entries());
+
+            // Parse JSON fields
+            ['input', 'output', 'extra'].forEach(field => {
+                if (traceData[field]) {
+                    try {
+                        traceData[field] = JSON.parse(traceData[field]);
+                    } catch (e) {
+                        traceData[field] = {};
+                    }
+                } else {
+                    traceData[field] = {};
+                }
+            });
+
+            // Add timestamp if not provided
+            if (!traceData.timestamp) {
+                traceData.timestamp = new Date().toISOString();
+            }
+
+            const preview = JSON.stringify(traceData, null, 2);
+            
+            showModal('Trace Preview', `<pre style="background: #1f2937; color: #f9fafb; padding: 16px; border-radius: 8px; overflow-x: auto;">${preview}</pre>`);
+        }
+
+        async function createTrace(event) {
+            event.preventDefault();
+
+            if (!authToken) {
+                showError('Authentication required. Please refresh the page.');
+                return;
+            }
+
+            if (!validateAllJSON()) {
+                showError('Please fix JSON validation errors before creating the trace.');
+                return;
+            }
+
+            const formData = new FormData(document.getElementById('traceForm'));
+            const traceData = Object.fromEntries(formData.entries());
+
+            // Parse JSON fields
+            ['input', 'output', 'extra'].forEach(field => {
+                if (traceData[field]) {
+                    try {
+                        traceData[field] = JSON.parse(traceData[field]);
+                    } catch (e) {
+                        traceData[field] = {};
+                    }
+                } else {
+                    traceData[field] = {};
+                }
+            });
+
+            // Add timestamp if not provided
+            if (!traceData.timestamp) {
+                traceData.timestamp = new Date().toISOString();
+            }
+
+            updateFormStatus('Creating trace...');
+
+            try {
+                const response = await fetch('/api/v1/trace', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(traceData)
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    showMessage(`Trace created successfully! ID: ${result.trace_id}`, 'success');
+                    updateFormStatus('Trace created successfully!');
+                    
+                    // Reset form after successful creation
+                    setTimeout(() => {
+                        if (confirm('Trace created! Would you like to view it?')) {
+                            window.location.href = `/api/v1/ui/${result.trace_id}`;
+                        } else {
+                            resetForm();
+                        }
+                    }, 1000);
+                } else {
+                    const error = await response.json();
+                    showError(`Failed to create trace: ${error.message || 'Unknown error'}`);
+                    updateFormStatus('Error creating trace');
+                }
+            } catch (error) {
+                console.error('Error creating trace:', error);
+                showError(`Failed to create trace: ${error.message}`);
+                updateFormStatus('Error creating trace');
+            }
+        }
+
+        // UI Helpers
+        function showMessage(message, type) {
+            const messagesDiv = document.getElementById('messages');
+            messagesDiv.innerHTML = `<div class="${type}-message">${message}</div>`;
+        }
+
+        function showError(message) {
+            showMessage(message, 'error');
+        }
+
+        function clearMessages() {
+            document.getElementById('messages').innerHTML = '';
+        }
+
+        function updateFormStatus(status) {
+            document.getElementById('formStatus').textContent = status;
+        }
+
+        function showModal(title, content) {
+            // Simple modal implementation
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(0,0,0,0.5);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 1000;
+            `;
+            
+            modal.innerHTML = `
+                <div style="background: white; padding: 24px; border-radius: 12px; max-width: 80%; max-height: 80%; overflow: auto;">
+                    <h3 style="margin-bottom: 16px;">${title}</h3>
+                    ${content}
+                    <button onclick="this.parentElement.parentElement.remove()" style="margin-top: 16px;" class="btn btn-secondary">Close</button>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+
+        // Event Listeners
+        document.getElementById('traceForm').addEventListener('submit', createTrace);
+        document.getElementById('input').addEventListener('input', () => validateJSON('input', 'inputValidation'));
+        document.getElementById('output').addEventListener('input', () => validateJSON('output', 'outputValidation'));
+        document.getElementById('extra').addEventListener('input', () => validateJSON('extra', 'extraValidation'));
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            checkAuth();
+            
+            // Generate initial IDs
+            const timestamp = Date.now();
+            document.getElementById('traceId').value = `trace-${timestamp}`;
+            document.getElementById('spanId').value = `span-${timestamp}`;
+        });
+    </script>
+</body>
+</html>

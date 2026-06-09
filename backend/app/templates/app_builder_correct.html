@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mobile App Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: #f9fafb;
+        }
+        
+        .phone-frame {
+            width: 360px;
+            height: 740px;
+            background: #000;
+            border-radius: 36px;
+            padding: 8px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        
+        .phone-screen {
+            width: 100%;
+            height: 100%;
+            background: #ffffff;
+            border-radius: 28px;
+            overflow: hidden;
+        }
+        
+        .component-item {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        
+        .component-item:hover {
+            background: #f3f4f6;
+            transform: translateX(2px);
+        }
+        
+        .screen-item {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        
+        .screen-item:hover {
+            background: #f3f4f6;
+            transform: translateX(2px);
+        }
+        
+        .screen-item.active {
+            background: #dbeafe;
+            color: #1d4ed8;
+            border-left: 3px solid #3b82f6;
+        }
+        
+        .property-section {
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .property-input {
+            transition: all 0.2s ease;
+        }
+        
+        .property-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+    </style>
+</head>
+<body class="h-screen overflow-hidden" x-data="appBuilder()">
+    <!-- Top Bar -->
+    <div class="bg-white border-b border-gray-200 px-6 py-3">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-4">
+                <h1 class="text-xl font-semibold text-gray-900">Mobile App Builder</h1>
+                <span class="text-sm text-gray-500">v1.0.0</span>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200">
+                    <i class="fas fa-eye mr-2"></i>Preview
+                </button>
+                <button class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
+                    <i class="fas fa-upload mr-2"></i>Publish
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main Layout -->
+    <div class="flex h-[calc(100vh-60px)]">
+        <!-- LEFT PANEL (220px fixed) -->
+        <div class="w-[220px] bg-white border-r border-gray-200 flex flex-col">
+            <!-- Screens Section -->
+            <div class="flex-1">
+                <div class="p-4 border-b border-gray-200">
+                    <h3 class="text-sm font-semibold text-gray-900 mb-3">Screens</h3>
+                    <div class="space-y-1">
+                        <div class="screen-item active px-3 py-2 rounded-lg text-sm" 
+                             @click="selectScreen('home')">
+                            <i class="fas fa-home w-4 mr-2"></i>Home
+                        </div>
+                        <div class="screen-item px-3 py-2 rounded-lg text-sm text-gray-700" 
+                             @click="selectScreen('chats')">
+                            <i class="fas fa-comments w-4 mr-2"></i>Chats
+                        </div>
+                        <div class="screen-item px-3 py-2 rounded-lg text-sm text-gray-700" 
+                             @click="selectScreen('tickets')">
+                            <i class="fas fa-ticket-alt w-4 mr-2"></i>Tickets
+                        </div>
+                        <div class="screen-item px-3 py-2 rounded-lg text-sm text-gray-700" 
+                             @click="selectScreen('profile')">
+                            <i class="fas fa-user w-4 mr-2"></i>Profile
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Components Section -->
+                <div class="p-4">
+                    <h3 class="text-sm font-semibold text-gray-900 mb-3">Components</h3>
+                    <div class="space-y-1">
+                        <div class="component-item px-3 py-2 rounded-lg text-sm text-gray-700" 
+                             @click="addComponent('container')">
+                            <i class="fas fa-square w-4 mr-2"></i>Container
+                        </div>
+                        <div class="component-item px-3 py-2 rounded-lg text-sm text-gray-700" 
+                             @click="addComponent('text')">
+                            <i class="fas fa-font w-4 mr-2"></i>Text
+                        </div>
+                        <div class="component-item px-3 py-2 rounded-lg text-sm text-gray-700" 
+                             @click="addComponent('button')">
+                            <i class="fas fa-square w-4 mr-2"></i>Button
+                        </div>
+                        <div class="component-item px-3 py-2 rounded-lg text-sm text-gray-700" 
+                             @click="addComponent('input')">
+                            <i class="fas fa-keyboard w-4 mr-2"></i>Input
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- CENTER PANEL (100% remaining) -->
+        <div class="flex-1 bg-gray-50 flex items-center justify-center p-8">
+            <!-- Mobile Phone Frame -->
+            <div class="phone-frame">
+                <div class="phone-screen">
+                    <!-- Home Screen Content -->
+                    <div x-show="currentScreen === 'home'" class="h-full flex flex-col">
+                        <!-- Status Bar -->
+                        <div class="bg-white px-4 py-2 flex items-center justify-between text-xs">
+                            <span class="font-medium">9:41</span>
+                            <div class="flex items-center space-x-1">
+                                <i class="fas fa-signal"></i>
+                                <i class="fas fa-wifi"></i>
+                                <i class="fas fa-battery-three-quarters"></i>
+                            </div>
+                        </div>
+                        
+                        <!-- App Header -->
+                        <div class="bg-white px-4 py-3 border-b border-gray-100">
+                            <h2 class="text-lg font-semibold text-gray-900">Home</h2>
+                        </div>
+                        
+                        <!-- Content -->
+                        <div class="flex-1 bg-gray-50 p-4 space-y-4">
+                            <!-- Welcome Card -->
+                            <div class="bg-white rounded-xl p-4 shadow-sm">
+                                <h3 class="text-base font-semibold text-gray-900 mb-1">Welcome back!</h3>
+                                <p class="text-sm text-gray-600">Here's what's happening today</p>
+                            </div>
+                            
+                            <!-- Quick Actions -->
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="bg-white rounded-xl p-4 shadow-sm">
+                                    <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center mb-2">
+                                        <i class="fas fa-comments text-blue-600 text-sm"></i>
+                                    </div>
+                                    <h4 class="text-sm font-medium text-gray-900">Chats</h4>
+                                    <p class="text-xs text-gray-500">3 new messages</p>
+                                </div>
+                                
+                                <div class="bg-white rounded-xl p-4 shadow-sm">
+                                    <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mb-2">
+                                        <i class="fas fa-ticket-alt text-green-600 text-sm"></i>
+                                    </div>
+                                    <h4 class="text-sm font-medium text-gray-900">Tickets</h4>
+                                    <p class="text-xs text-gray-500">2 pending</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Recent Tickets -->
+                            <div class="bg-white rounded-xl p-4 shadow-sm">
+                                <h4 class="text-sm font-semibold text-gray-900 mb-3">Recent Tickets</h4>
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="text-sm font-medium text-gray-900">#1234</p>
+                                            <p class="text-xs text-gray-500">Login issue</p>
+                                        </div>
+                                        <span class="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded-full">Open</span>
+                                    </div>
+                                    
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="text-sm font-medium text-gray-900">#1235</p>
+                                            <p class="text-xs text-gray-500">Payment failed</p>
+                                        </div>
+                                        <span class="px-2 py-1 bg-red-100 text-red-800 text-xs rounded-full">Urgent</span>
+                                    </div>
+                                    
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="text-sm font-medium text-gray-900">#1236</p>
+                                            <p class="text-xs text-gray-500">Feature request</p>
+                                        </div>
+                                        <span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">Resolved</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Chats Screen Content -->
+                    <div x-show="currentScreen === 'chats'" class="h-full flex flex-col">
+                        <!-- Status Bar -->
+                        <div class="bg-white px-4 py-2 flex items-center justify-between text-xs">
+                            <span class="font-medium">9:41</span>
+                            <div class="flex items-center space-x-1">
+                                <i class="fas fa-signal"></i>
+                                <i class="fas fa-wifi"></i>
+                                <i class="fas fa-battery-three-quarters"></i>
+                            </div>
+                        </div>
+                        
+                        <!-- App Header -->
+                        <div class="bg-white px-4 py-3 border-b border-gray-100">
+                            <h2 class="text-lg font-semibold text-gray-900">Chats</h2>
+                        </div>
+                        
+                        <!-- Chat List -->
+                        <div class="flex-1 bg-gray-50">
+                            <div class="bg-white">
+                                <div class="p-4 border-b border-gray-100 flex items-center space-x-3">
+                                    <div class="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center">
+                                        <span class="text-white font-medium">JD</span>
+                                    </div>
+                                    <div class="flex-1">
+                                        <p class="text-sm font-medium text-gray-900">John Doe</p>
+                                        <p class="text-xs text-gray-500">Hey, how are you?</p>
+                                    </div>
+                                    <div class="text-xs text-gray-500">2m ago</div>
+                                </div>
+                                
+                                <div class="p-4 border-b border-gray-100 flex items-center space-x-3">
+                                    <div class="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center">
+                                        <span class="text-white font-medium">AS</span>
+                                    </div>
+                                    <div class="flex-1">
+                                        <p class="text-sm font-medium text-gray-900">Alice Smith</p>
+                                        <p class="text-xs text-gray-500">Thanks for the help!</p>
+                                    </div>
+                                    <div class="text-xs text-gray-500">1h ago</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tickets Screen Content -->
+                    <div x-show="currentScreen === 'tickets'" class="h-full flex flex-col">
+                        <!-- Status Bar -->
+                        <div class="bg-white px-4 py-2 flex items-center justify-between text-xs">
+                            <span class="font-medium">9:41</span>
+                            <div class="flex items-center space-x-1">
+                                <i class="fas fa-signal"></i>
+                                <i class="fas fa-wifi"></i>
+                                <i class="fas fa-battery-three-quarters"></i>
+                            </div>
+                        </div>
+                        
+                        <!-- App Header -->
+                        <div class="bg-white px-4 py-3 border-b border-gray-100">
+                            <h2 class="text-lg font-semibold text-gray-900">Tickets</h2>
+                        </div>
+                        
+                        <!-- Tickets List -->
+                        <div class="flex-1 bg-gray-50 p-4 space-y-3">
+                            <div class="bg-white rounded-xl p-4 shadow-sm">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-sm font-medium text-gray-900">#1234</span>
+                                    <span class="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded-full">Open</span>
+                                </div>
+                                <p class="text-sm text-gray-900 mb-1">Login issue</p>
+                                <p class="text-xs text-gray-500">Cannot login to account</p>
+                            </div>
+                            
+                            <div class="bg-white rounded-xl p-4 shadow-sm">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-sm font-medium text-gray-900">#1235</span>
+                                    <span class="px-2 py-1 bg-red-100 text-red-800 text-xs rounded-full">Urgent</span>
+                                </div>
+                                <p class="text-sm text-gray-900 mb-1">Payment failed</p>
+                                <p class="text-xs text-gray-500">Card was declined</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Profile Screen Content -->
+                    <div x-show="currentScreen === 'profile'" class="h-full flex flex-col">
+                        <!-- Status Bar -->
+                        <div class="bg-white px-4 py-2 flex items-center justify-between text-xs">
+                            <span class="font-medium">9:41</span>
+                            <div class="flex items-center space-x-1">
+                                <i class="fas fa-signal"></i>
+                                <i class="fas fa-wifi"></i>
+                                <i class="fas fa-battery-three-quarters"></i>
+                            </div>
+                        </div>
+                        
+                        <!-- App Header -->
+                        <div class="bg-white px-4 py-3 border-b border-gray-100">
+                            <h2 class="text-lg font-semibold text-gray-900">Profile</h2>
+                        </div>
+                        
+                        <!-- Profile Content -->
+                        <div class="flex-1 bg-gray-50 p-4">
+                            <div class="bg-white rounded-xl p-4 shadow-sm">
+                                <div class="flex items-center space-x-4 mb-4">
+                                    <div class="w-16 h-16 bg-blue-500 rounded-full flex items-center justify-center">
+                                        <span class="text-white text-xl font-medium">AU</span>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-base font-semibold text-gray-900">Admin User</h3>
+                                        <p class="text-sm text-gray-500">admin@example.com</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between py-2 border-b border-gray-100">
+                                        <span class="text-sm text-gray-600">Phone</span>
+                                        <span class="text-sm text-gray-900">+1 234 567 8900</span>
+                                    </div>
+                                    <div class="flex items-center justify-between py-2 border-b border-gray-100">
+                                        <span class="text-sm text-gray-600">Location</span>
+                                        <span class="text-sm text-gray-900">San Francisco</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- RIGHT PANEL (300px fixed) -->
+        <div class="w-[300px] bg-white border-l border-gray-200 overflow-y-auto">
+            <div class="p-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-4">Properties</h3>
+                
+                <!-- Layout Section -->
+                <div class="property-section pb-4 mb-4">
+                    <h4 class="text-xs font-medium text-gray-700 mb-3">Layout</h4>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Direction</label>
+                            <select class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                                <option>Column</option>
+                                <option>Row</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Align</label>
+                            <select class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                                <option>Start</option>
+                                <option>Center</option>
+                                <option>End</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Justify</label>
+                            <select class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                                <option>Start</option>
+                                <option>Center</option>
+                                <option>Between</option>
+                                <option>Around</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Padding Section -->
+                <div class="property-section pb-4 mb-4">
+                    <h4 class="text-xs font-medium text-gray-700 mb-3">Padding</h4>
+                    <div class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Top</label>
+                                <input type="text" class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" value="16px">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Bottom</label>
+                                <input type="text" class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" value="16px">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Left</label>
+                                <input type="text" class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" value="16px">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Right</label>
+                                <input type="text" class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" value="16px">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Margin Section -->
+                <div class="property-section pb-4 mb-4">
+                    <h4 class="text-xs font-medium text-gray-700 mb-3">Margin</h4>
+                    <div class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Top</label>
+                                <input type="text" class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" value="0px">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Bottom</label>
+                                <input type="text" class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" value="0px">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Left</label>
+                                <input type="text" class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" value="0px">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Right</label>
+                                <input type="text" class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" value="0px">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Background Section -->
+                <div class="property-section pb-4 mb-4">
+                    <h4 class="text-xs font-medium text-gray-700 mb-3">Background</h4>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Color</label>
+                            <div class="flex items-center space-x-2">
+                                <input type="color" class="property-input h-8 w-8 border border-gray-300 rounded" value="#ffffff">
+                                <input type="text" class="property-input flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm" value="#ffffff">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Opacity</label>
+                            <input type="range" class="property-input w-full" min="0" max="1" step="0.1" value="1">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Border Section -->
+                <div class="property-section pb-4 mb-4">
+                    <h4 class="text-xs font-medium text-gray-700 mb-3">Border</h4>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Width</label>
+                            <input type="text" class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" value="0px">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Color</label>
+                            <div class="flex items-center space-x-2">
+                                <input type="color" class="property-input h-8 w-8 border border-gray-300 rounded" value="#e5e7eb">
+                                <input type="text" class="property-input flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm" value="#e5e7eb">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Radius</label>
+                            <input type="text" class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" value="12px">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Shadow Section -->
+                <div class="property-section pb-4 mb-4">
+                    <h4 class="text-xs font-medium text-gray-700 mb-3">Shadow</h4>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Size</label>
+                            <select class="property-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                                <option>None</option>
+                                <option>Small</option>
+                                <option selected>Medium</option>
+                                <option>Large</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Color</label>
+                            <div class="flex items-center space-x-2">
+                                <input type="color" class="property-input h-8 w-8 border border-gray-300 rounded" value="#000000">
+                                <input type="text" class="property-input flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm" value="#000000">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function appBuilder() {
+            return {
+                currentScreen: 'home',
+                selectedComponent: null,
+                
+                selectScreen(screenName) {
+                    this.currentScreen = screenName;
+                    
+                    // Update active screen styling
+                    document.querySelectorAll('.screen-item').forEach(item => {
+                        item.classList.remove('active');
+                    });
+                    event.target.classList.add('active');
+                },
+                
+                addComponent(componentType) {
+                    console.log('Adding component:', componentType);
+                    // This would handle component addition logic
+                }
+            };
+        }
+    </script>
+</body>
+</html>

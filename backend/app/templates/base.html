@@ -1,0 +1,21 @@
+<ul class="navbar-nav">
+
+  <li>
+    <a href="/ui">Traces</a>
+  </li>
+
+  <li>
+    <a href="/replay">Replay</a>
+  </li>
+
+  {% for item in nav_items %}
+
+    <li>
+      <a href="{{ item.url }}">
+        {{ item.title }}
+      </a>
+    </li>
+
+  {% endfor %}
+
+</ul>

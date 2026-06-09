@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CortexTrace - Trace Replay</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <style>
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .step-card {
+            transition: all 0.3s ease;
+        }
+        .step-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .progress-bar {
+            transition: width 0.5s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50" x-data="replayApp()">
+    <div class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white shadow-sm border-b">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center h-16">
+                    <div class="flex items-center">
+                        <h1 class="text-xl font-bold text-gray-900">CortexTrace Replay</h1>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <button @click="goToDashboard()" class="text-gray-600 hover:text-gray-900">
+                            Back to Dashboard
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <!-- Trace Selection -->
+            <div class="bg-white rounded-lg shadow p-6 mb-6" x-show="!selectedTrace">
+                <h2 class="text-lg font-semibold mb-4">Select Trace to Replay</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Trace ID</label>
+                        <input 
+                            type="text" 
+                            x-model="traceId"
+                            @input="loadTraceInfo()"
+                            placeholder="Enter trace ID..."
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                    </div>
+                    <div x-show="traceInfo" class="bg-gray-50 p-4 rounded-md">
+                        <h3 class="font-medium mb-2">Trace Information</h3>
+                        <div class="grid grid-cols-2 gap-4 text-sm">
+                            <div>
+                                <span class="text-gray-600">Events:</span>
+                                <span class="font-medium ml-2" x-text="traceInfo.event_count"></span>
+                            </div>
+                            <div>
+                                <span class="text-gray-600">Status:</span>
+                                <span class="font-medium ml-2" x-text="traceInfo.status"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <button 
+                        @click="selectTrace()"
+                        :disabled="!traceInfo"
+                        class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 disabled:bg-gray-400"
+                    >
+                        Select Trace
+                    </button>
+                </div>
+            </div>
+
+            <!-- Replay Configuration -->
+            <div class="bg-white rounded-lg shadow p-6 mb-6" x-show="selectedTrace && !executionId">
+                <h2 class="text-lg font-semibold mb-4">Replay Configuration</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Replay Mode</label>
+                        <select x-model="replayMode" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                            <option value="dry_run">Dry Run (Simulated)</option>
+                            <option value="live">Live Execution</option>
+                            <option value="step_by_step">Step by Step</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Skip Steps (comma-separated)</label>
+                        <input 
+                            type="text" 
+                            x-model="skipSteps"
+                            placeholder="e.g., 1,3,5"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md"
+                        >
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Override Configuration (JSON)</label>
+                        <textarea 
+                            x-model="overrides"
+                            placeholder='{"model": "gpt-4", "temperature": 0.7}'
+                            rows="3"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md"
+                        ></textarea>
+                    </div>
+                    <button 
+                        @click="createReplay()"
+                        class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700"
+                    >
+                        Create Replay
+                    </button>
+                </div>
+            </div>
+
+            <!-- Execution Status -->
+            <div class="bg-white rounded-lg shadow p-6 mb-6" x-show="executionId">
+                <h2 class="text-lg font-semibold mb-4">Execution Status</h2>
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-sm text-gray-600">Status:</span>
+                            <span class="ml-2 px-2 py-1 rounded-full text-xs font-medium"
+                                  :class="getStatusColor(executionStatus)"
+                                  x-text="executionStatus"></span>
+                        </div>
+                        <div class="text-sm text-gray-600" x-text="executionId"></div>
+                    </div>
+                    
+                    <!-- Progress Bar -->
+                    <div x-show="executionStatus === 'running'">
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div class="bg-blue-600 h-2 rounded-full progress-bar" 
+                                 :style="`width: ${progressPercentage}%`"></div>
+                        </div>
+                        <div class="text-sm text-gray-600 mt-1">
+                            Step <span x-text="currentStep"></span> of <span x-text="totalSteps"></span>
+                            (<span x-text="progressPercentage"></span>%)
+                        </div>
+                    </div>
+
+                    <!-- Control Buttons -->
+                    <div class="flex space-x-2" x-show="executionStatus === 'running' || executionStatus === 'paused'">
+                        <button 
+                            @click="pauseReplay()"
+                            x-show="executionStatus === 'running'"
+                            class="bg-yellow-600 text-white px-3 py-1 rounded text-sm hover:bg-yellow-700"
+                        >
+                            Pause
+                        </button>
+                        <button 
+                            @click="resumeReplay()"
+                            x-show="executionStatus === 'paused'"
+                            class="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700"
+                        >
+                            Resume
+                        </button>
+                        <button 
+                            @click="cancelReplay()"
+                            class="bg-red-600 text-white px-3 py-1 rounded text-sm hover:bg-red-700"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step Details -->
+            <div class="bg-white rounded-lg shadow p-6" x-show="steps.length > 0">
+                <h2 class="text-lg font-semibold mb-4">Execution Steps</h2>
+                <div class="space-y-3">
+                    <template x-for="step in steps" :key="step.id">
+                        <div class="step-card border rounded-lg p-4" 
+                             :class="getStepCardClass(step)">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-3">
+                                    <div class="text-sm font-medium" x-text="step.step_index + 1"></div>
+                                    <div>
+                                        <div class="font-medium" x-text="step.span_id"></div>
+                                        <div class="text-sm text-gray-600" x-text="step.action"></div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="px-2 py-1 rounded-full text-xs font-medium"
+                                          :class="getStepStatusColor(step.status)"
+                                          x-text="step.status"></span>
+                                    <div x-show="step.execution_time_ms" class="text-sm text-gray-600">
+                                        <span x-text="step.execution_time_ms"></span>ms
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Step Output Comparison -->
+                            <div x-show="step.original_output && step.replay_output" class="mt-3 pt-3 border-t">
+                                <div class="text-sm font-medium mb-2">Output Comparison</div>
+                                <div class="grid grid-cols-2 gap-4 text-sm">
+                                    <div>
+                                        <div class="font-medium text-gray-700">Original</div>
+                                        <div class="bg-gray-50 p-2 rounded text-xs" x-text="formatOutput(step.original_output)"></div>
+                                    </div>
+                                    <div>
+                                        <div class="font-medium text-gray-700">Replay</div>
+                                        <div class="bg-blue-50 p-2 rounded text-xs" x-text="formatOutput(step.replay_output)"></div>
+                                    </div>
+                                </div>
+                                <div x-show="step.output_match === false" class="mt-2 text-xs text-red-600">
+                                    ⚠️ Outputs differ
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function replayApp() {
+            return {
+                traceId: '',
+                traceInfo: null,
+                selectedTrace: null,
+                replayMode: 'dry_run',
+                skipSteps: '',
+                overrides: '',
+                executionId: null,
+                executionStatus: '',
+                currentStep: 0,
+                totalSteps: 0,
+                progressPercentage: 0,
+                steps: [],
+                progressInterval: null,
+
+                async loadTraceInfo() {
+                    if (!this.traceId) return;
+                    
+                    try {
+                        const response = await fetch(`/api/v1/trace/${this.traceId}`);
+                        if (response.ok) {
+                            const events = await response.json();
+                            this.traceInfo = {
+                                event_count: events.length,
+                                status: events[0]?.status || 'unknown'
+                            };
+                        } else {
+                            this.traceInfo = null;
+                        }
+                    } catch (error) {
+                        console.error('Error loading trace info:', error);
+                        this.traceInfo = null;
+                    }
+                },
+
+                selectTrace() {
+                    if (this.traceInfo) {
+                        this.selectedTrace = this.traceId;
+                    }
+                },
+
+                async createReplay() {
+                    try {
+                        const replayData = {
+                            trace_id: this.selectedTrace,
+                            mode: this.replayMode,
+                            skip_steps: this.skipSteps ? this.skipSteps.split(',').map(s => parseInt(s.trim())) : [],
+                            overrides: this.overrides ? JSON.parse(this.overrides) : null
+                        };
+
+                        const response = await fetch('/api/v1/replay', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${this.getAuthToken()}`
+                            },
+                            body: JSON.stringify(replayData)
+                        });
+
+                        if (response.ok) {
+                            const execution = await response.json();
+                            this.executionId = execution.id;
+                            this.executionStatus = execution.status;
+                            this.totalSteps = execution.total_steps;
+                            
+                            // Start the replay
+                            await this.startReplay();
+                        } else {
+                            alert('Failed to create replay');
+                        }
+                    } catch (error) {
+                        console.error('Error creating replay:', error);
+                        alert('Error creating replay');
+                    }
+                },
+
+                async startReplay() {
+                    try {
+                        const response = await fetch(`/api/v1/replay/${this.executionId}/start`, {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': `Bearer ${this.getAuthToken()}`
+                            }
+                        });
+
+                        if (response.ok) {
+                            // Start polling for progress
+                            this.startProgressPolling();
+                        } else {
+                            alert('Failed to start replay');
+                        }
+                    } catch (error) {
+                        console.error('Error starting replay:', error);
+                        alert('Error starting replay');
+                    }
+                },
+
+                startProgressPolling() {
+                    this.progressInterval = setInterval(async () => {
+                        await this.updateProgress();
+                    }, 1000);
+                },
+
+                async updateProgress() {
+                    try {
+                        const response = await fetch(`/api/v1/replay/${this.executionId}/progress`, {
+                            headers: {
+                                'Authorization': `Bearer ${this.getAuthToken()}`
+                            }
+                        });
+
+                        if (response.ok) {
+                            const progress = await response.json();
+                            this.executionStatus = progress.status;
+                            this.currentStep = progress.current_step;
+                            this.progressPercentage = progress.progress_percentage;
+
+                            if (progress.status === 'completed' || progress.status === 'failed') {
+                                clearInterval(this.progressInterval);
+                                await this.loadExecutionDetails();
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Error updating progress:', error);
+                    }
+                },
+
+                async loadExecutionDetails() {
+                    try {
+                        const response = await fetch(`/api/v1/replay/${this.executionId}`, {
+                            headers: {
+                                'Authorization': `Bearer ${this.getAuthToken()}`
+                            }
+                        });
+
+                        if (response.ok) {
+                            const execution = await response.json();
+                            this.steps = execution.steps || [];
+                        }
+                    } catch (error) {
+                        console.error('Error loading execution details:', error);
+                    }
+                },
+
+                getStatusColor(status) {
+                    const colors = {
+                        'pending': 'bg-gray-100 text-gray-800',
+                        'running': 'bg-blue-100 text-blue-800',
+                        'completed': 'bg-green-100 text-green-800',
+                        'failed': 'bg-red-100 text-red-800',
+                        'cancelled': 'bg-yellow-100 text-yellow-800'
+                    };
+                    return colors[status] || 'bg-gray-100 text-gray-800';
+                },
+
+                getStepStatusColor(status) {
+                    const colors = {
+                        'pending': 'bg-gray-100 text-gray-800',
+                        'running': 'bg-blue-100 text-blue-800',
+                        'completed': 'bg-green-100 text-green-800',
+                        'failed': 'bg-red-100 text-red-800',
+                        'skipped': 'bg-yellow-100 text-yellow-800'
+                    };
+                    return colors[status] || 'bg-gray-100 text-gray-800';
+                },
+
+                getStepCardClass(step) {
+                    if (step.status === 'failed') return 'border-red-200 bg-red-50';
+                    if (step.status === 'completed') return 'border-green-200 bg-green-50';
+                    if (step.status === 'running') return 'border-blue-200 bg-blue-50';
+                    return 'border-gray-200';
+                },
+
+                formatOutput(output) {
+                    try {
+                        const parsed = typeof output === 'string' ? JSON.parse(output) : output;
+                        return JSON.stringify(parsed, null, 2).substring(0, 200) + '...';
+                    } catch {
+                        return String(output).substring(0, 200) + '...';
+                    }
+                },
+
+                getAuthToken() {
+                    // This should be stored securely - for demo purposes
+                    return localStorage.getItem('auth_token') || '';
+                },
+
+                goToDashboard() {
+                    window.location.href = '/dashboard';
+                },
+
+                pauseReplay() {
+                    // Implementation for pause
+                    console.log('Pause replay');
+                },
+
+                resumeReplay() {
+                    // Implementation for resume
+                    console.log('Resume replay');
+                },
+
+                cancelReplay() {
+                    // Implementation for cancel
+                    console.log('Cancel replay');
+                }
+            };
+        }
+    </script>
+</body>
+</html>

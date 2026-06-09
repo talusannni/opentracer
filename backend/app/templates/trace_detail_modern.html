@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CortexTrace - Trace Detail</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        body {
+            background: #f8fafc;
+        }
+        
+        .sidebar {
+            background: #ffffff;
+            border-right: 1px solid #e2e8f0;
+        }
+        
+        .nav-item {
+            transition: all 0.2s ease;
+        }
+        
+        .nav-item:hover {
+            background: #f1f5f9;
+            color: #3b82f6;
+        }
+        
+        .nav-item.active {
+            background: #eff6ff;
+            color: #3b82f6;
+            border-left: 3px solid #3b82f6;
+        }
+        
+        .timeline-item {
+            position: relative;
+            padding-left: 40px;
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: 12px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #e2e8f0;
+        }
+        
+        .timeline-item:last-child::before {
+            display: none;
+        }
+        
+        .timeline-dot {
+            position: absolute;
+            left: 8px;
+            top: 24px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 2px solid white;
+            z-index: 10;
+        }
+        
+        .timeline-dot.success {
+            background: #10b981;
+        }
+        
+        .timeline-dot.error {
+            background: #ef4444;
+        }
+        
+        .timeline-dot.pending {
+            background: #f59e0b;
+        }
+        
+        .event-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            transition: all 0.2s ease;
+        }
+        
+        .event-card:hover {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            transform: translateX(2px);
+        }
+        
+        .json-viewer {
+            background: #1e293b;
+            color: #e2e8f0;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            padding: 12px;
+            border-radius: 6px;
+            overflow-x: auto;
+        }
+        
+        .badge-success {
+            background: #dcfce7;
+            color: #166534;
+        }
+        
+        .badge-error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .badge-pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+        
+        .collapsible-header {
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .collapsible-header:hover {
+            background: #f8fafc;
+        }
+        
+        .chevron {
+            transition: transform 0.2s ease;
+        }
+        
+        .chevron.rotated {
+            transform: rotate(90deg);
+        }
+    </style>
+</head>
+<body class="h-screen overflow-hidden" x-data="traceDetailApp()">
+    <div class="flex h-full">
+        <!-- Sidebar -->
+        <div class="sidebar w-64 h-full flex flex-col">
+            <!-- Logo -->
+            <div class="p-6 border-b border-gray-200">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-chart-line text-white text-sm"></i>
+                    </div>
+                    <h1 class="text-lg font-semibold text-gray-900">CortexTrace</h1>
+                </div>
+            </div>
+            
+            <!-- Navigation -->
+            <nav class="flex-1 p-4">
+                <div class="space-y-1">
+                    <div class="nav-item px-3 py-2 rounded-lg cursor-pointer flex items-center space-x-3" 
+                         onclick="window.location.href='/'">
+                        <i class="fas fa-arrow-left w-5"></i>
+                        <span class="text-sm font-medium">Back to Dashboard</span>
+                    </div>
+                    
+                    <div class="nav-item active px-3 py-2 rounded-lg cursor-pointer flex items-center space-x-3">
+                        <i class="fas fa-stream w-5"></i>
+                        <span class="text-sm font-medium">Trace Detail</span>
+                    </div>
+                </div>
+            </nav>
+            
+            <!-- User Section -->
+            <div class="p-4 border-t border-gray-200">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center">
+                        <span class="text-xs font-medium text-gray-600">A</span>
+                    </div>
+                    <div class="flex-1">
+                        <div class="text-sm font-medium text-gray-900">Admin User</div>
+                        <div class="text-xs text-gray-500">Administrator</div>
+                    </div>
+                    <button class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <!-- Header -->
+            <header class="bg-white border-b border-gray-200 px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-semibold text-gray-900">Trace Detail</h2>
+                        <p class="text-sm text-gray-500 mt-1">View and analyze trace execution details</p>
+                    </div>
+                    
+                    <div class="flex items-center space-x-3">
+                        <a href="/replay?trace_id={{ trace_id }}" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium text-decoration-none">
+                            <i class="fas fa-redo mr-2"></i>Replay Trace
+                        </a>
+                        <button class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50">
+                            <i class="fas fa-download mr-2"></i>Export
+                        </button>
+                    </div>
+                </div>
+            </header>
+            
+            <!-- Page Content -->
+            <main class="flex-1 overflow-auto p-6">
+                <!-- Trace Overview -->
+                <div class="bg-white rounded-xl border border-gray-200 p-6 mb-6">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">Overview</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                        <div>
+                            <div class="text-sm text-gray-500 mb-1">Trace ID</div>
+                            <div class="font-mono text-sm text-gray-900" x-text="traceInfo.traceId"></div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500 mb-1">Duration</div>
+                            <div class="font-medium text-gray-900" x-text="traceInfo.duration"></div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500 mb-1">Status</div>
+                            <div>
+                                <span class="px-2 py-1 text-xs font-medium rounded-full" 
+                                      :class="getBadgeClass(traceInfo.status)"
+                                      x-text="traceInfo.status"></span>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500 mb-1">Events</div>
+                            <div class="font-medium text-gray-900" x-text="traceInfo.eventCount"></div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500 mb-1">Success Rate</div>
+                            <div class="font-medium text-gray-900" x-text="traceInfo.successRate"></div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500 mb-1">Created</div>
+                            <div class="font-medium text-gray-900" x-text="traceInfo.createdAt"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Timeline -->
+                <div class="bg-white rounded-xl border border-gray-200 p-6">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-lg font-semibold text-gray-900">Execution Timeline</h3>
+                        <div class="flex items-center space-x-2">
+                            <button class="text-sm text-blue-600 hover:text-blue-700 font-medium">
+                                <i class="fas fa-expand-alt mr-1"></i>Expand All
+                            </button>
+                            <button class="text-sm text-gray-600 hover:text-gray-700 font-medium">
+                                <i class="fas fa-compress-alt mr-1"></i>Collapse All
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <template x-for="(event, index) in traceEvents" :key="event.id">
+                            <div class="timeline-item">
+                                <div class="timeline-dot" :class="event.status"></div>
+                                
+                                <div class="event-card rounded-lg p-4">
+                                    <div class="flex items-start justify-between mb-3">
+                                        <div class="flex-1">
+                                            <div class="flex items-center space-x-3 mb-2">
+                                                <span class="font-medium text-gray-900" x-text="event.name"></span>
+                                                <span class="px-2 py-1 text-xs font-medium rounded-full" 
+                                                      :class="getBadgeClass(event.status)"
+                                                      x-text="event.status"></span>
+                                                <span class="text-xs text-gray-500" x-text="event.type"></span>
+                                            </div>
+                                            
+                                            <div class="flex items-center space-x-4 text-sm text-gray-600">
+                                                <span><i class="fas fa-clock mr-1"></i><span x-text="event.duration"></span></span>
+                                                <span><i class="fas fa-calendar mr-1"></i><span x-text="event.timestamp"></span></span>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="flex items-center space-x-2">
+                                            <button class="text-gray-400 hover:text-gray-600" title="Copy ID">
+                                                <i class="fas fa-copy"></i>
+                                            </button>
+                                            <button class="text-gray-400 hover:text-gray-600" title="Replay Step">
+                                                <i class="fas fa-redo"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Collapsible Sections -->
+                                    <div class="space-y-2">
+                                        <!-- Input Section -->
+                                        <div class="border border-gray-200 rounded-lg overflow-hidden">
+                                            <div class="collapsible-header px-4 py-2 bg-gray-50 flex items-center justify-between"
+                                                 @click="toggleSection('input-' + index)">
+                                                <div class="flex items-center space-x-2">
+                                                    <i class="fas fa-chevron-right chevron text-xs text-gray-500"
+                                                       :class="{'rotated': expandedSections.includes('input-' + index)}"></i>
+                                                    <span class="text-sm font-medium text-gray-700">Input</span>
+                                                </div>
+                                            </div>
+                                            <div x-show="expandedSections.includes('input-' + index)" 
+                                                 x-transition:enter="transition ease-out duration-200"
+                                                 x-transition:enter-start="opacity-0 transform -translate-y-2"
+                                                 x-transition:enter-end="opacity-100 transform translate-y-0"
+                                                 class="border-t border-gray-200">
+                                                <div class="json-viewer">
+                                                    <pre><span x-html="formatJson(event.input)"></span></pre>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- Output Section -->
+                                        <div class="border border-gray-200 rounded-lg overflow-hidden">
+                                            <div class="collapsible-header px-4 py-2 bg-gray-50 flex items-center justify-between"
+                                                 @click="toggleSection('output-' + index)">
+                                                <div class="flex items-center space-x-2">
+                                                    <i class="fas fa-chevron-right chevron text-xs text-gray-500"
+                                                       :class="{'rotated': expandedSections.includes('output-' + index)}"></i>
+                                                    <span class="text-sm font-medium text-gray-700">Output</span>
+                                                </div>
+                                            </div>
+                                            <div x-show="expandedSections.includes('output-' + index)"
+                                                 x-transition:enter="transition ease-out duration-200"
+                                                 x-transition:enter-start="opacity-0 transform -translate-y-2"
+                                                 x-transition:enter-end="opacity-100 transform translate-y-0"
+                                                 class="border-t border-gray-200">
+                                                <div class="json-viewer">
+                                                    <pre><span x-html="formatJson(event.output)"></span></pre>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- Error Section (if applicable) -->
+                                        <div x-show="event.error" class="border border-red-200 rounded-lg overflow-hidden">
+                                            <div class="collapsible-header px-4 py-2 bg-red-50 flex items-center justify-between"
+                                                 @click="toggleSection('error-' + index)">
+                                                <div class="flex items-center space-x-2">
+                                                    <i class="fas fa-chevron-right chevron text-xs text-red-500"
+                                                       :class="{'rotated': expandedSections.includes('error-' + index)}"></i>
+                                                    <span class="text-sm font-medium text-red-700">Error</span>
+                                                </div>
+                                            </div>
+                                            <div x-show="expandedSections.includes('error-' + index)"
+                                                 x-transition:enter="transition ease-out duration-200"
+                                                 x-transition:enter-start="opacity-0 transform -translate-y-2"
+                                                 x-transition:enter-end="opacity-100 transform translate-y-0"
+                                                 class="border-t border-red-200">
+                                                <div class="p-4 bg-red-50">
+                                                    <pre class="text-sm text-red-800" x-text="event.error"></pre>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <script>
+        function traceDetailApp() {
+            return {
+                traceId: '',
+                traceInfo: {
+                    traceId: 'trace_001',
+                    duration: '1.234s',
+                    status: 'success',
+                    eventCount: 5,
+                    successRate: '80%',
+                    createdAt: '2024-01-01 10:30:00'
+                },
+                traceEvents: [
+                    {
+                        id: 1,
+                        name: 'User Authentication',
+                        type: 'LLM Call',
+                        status: 'success',
+                        duration: '234ms',
+                        timestamp: '10:30:01',
+                        input: {
+                            username: 'john_doe',
+                            password: '******',
+                            remember_me: true
+                        },
+                        output: {
+                            user_id: 'user_123',
+                            token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+                            expires_in: 3600
+                        }
+                    },
+                    {
+                        id: 2,
+                        name: 'Fetch User Profile',
+                        type: 'Tool Call',
+                        status: 'success',
+                        duration: '56ms',
+                        timestamp: '10:30:02',
+                        input: {
+                            user_id: 'user_123',
+                            fields: ['name', 'email', 'preferences']
+                        },
+                        output: {
+                            name: 'John Doe',
+                            email: 'john@example.com',
+                            preferences: {
+                                theme: 'dark',
+                                notifications: true
+                            }
+                        }
+                    },
+                    {
+                        id: 3,
+                        name: 'Process Payment',
+                        type: 'LLM Call',
+                        status: 'error',
+                        duration: '1.2s',
+                        timestamp: '10:30:03',
+                        input: {
+                            amount: 99.99,
+                            currency: 'USD',
+                            payment_method: 'credit_card'
+                        },
+                        output: null,
+                        error: 'Payment gateway timeout: Connection refused'
+                    },
+                    {
+                        id: 4,
+                        name: 'Send Notification',
+                        type: 'Side Effect',
+                        status: 'success',
+                        duration: '123ms',
+                        timestamp: '10:30:04',
+                        input: {
+                            user_id: 'user_123',
+                            type: 'payment_failed',
+                            message: 'Your payment could not be processed'
+                        },
+                        output: {
+                            notification_id: 'notif_456',
+                            sent_at: '2024-01-01T10:30:04Z',
+                            status: 'delivered'
+                        }
+                    },
+                    {
+                        id: 5,
+                        name: 'Log Audit Event',
+                        type: 'Side Effect',
+                        status: 'success',
+                        duration: '12ms',
+                        timestamp: '10:30:05',
+                        input: {
+                            event_type: 'payment_failure',
+                            user_id: 'user_123',
+                            metadata: {
+                                amount: 99.99,
+                                error_code: 'TIMEOUT'
+                            }
+                        },
+                        output: {
+                            audit_id: 'audit_789',
+                            logged_at: '2024-01-01T10:30:05Z'
+                        }
+                    }
+                ],
+                expandedSections: [],
+                
+                init() {
+                    this.traceId = this.getTraceIdFromUrl();
+                    // Auto-expand first event
+                    this.expandedSections.push('input-0');
+                    this.expandedSections.push('output-0');
+                },
+                
+                getTraceIdFromUrl() {
+                    const urlParams = new URLSearchParams(window.location.search);
+                    return urlParams.get('trace_id') || 'trace_001';
+                },
+                
+                toggleSection(sectionId) {
+                    const index = this.expandedSections.indexOf(sectionId);
+                    if (index > -1) {
+                        this.expandedSections.splice(index, 1);
+                    } else {
+                        this.expandedSections.push(sectionId);
+                    }
+                },
+                
+                getBadgeClass(status) {
+                    const classes = {
+                        'success': 'badge-success',
+                        'error': 'badge-error',
+                        'pending': 'badge-pending'
+                    };
+                    return classes[status] || 'badge-pending';
+                },
+                
+                formatJson(obj) {
+                    if (!obj) return 'null';
+                    
+                    const jsonStr = JSON.stringify(obj, null, 2);
+                    return jsonStr
+                        .replace(/"([^"]+)":/g, '<span style="color: #60a5fa">"$1":</span>')
+                        .replace(/: "([^"]*)"/g, ': <span style="color: #86efac">"$1"</span>')
+                        .replace(/: (\d+)/g, ': <span style="color: #fbbf24">$1</span>')
+                        .replace(/: (true|false)/g, ': <span style="color: #f87171">$1</span>');
+                }
+            };
+        }
+    </script>
+</body>
+</html>

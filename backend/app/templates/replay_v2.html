@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CortexTrace - Trace Replay</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Inter, Arial, sans-serif;
+            color: #111827;
+            background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 45%, #ecfeff 100%);
+        }
+        button, input, textarea { font: inherit; }
+        button {
+            border: 0;
+            cursor: pointer;
+            border-radius: 6px;
+            font-weight: 650;
+        }
+        button:disabled {
+            cursor: not-allowed;
+            opacity: 0.55;
+        }
+        .shell {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            min-height: 100vh;
+        }
+        .sidebar {
+            background: rgba(255, 255, 255, 0.86);
+            border-right: 1px solid #e5e7eb;
+            padding: 24px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 28px;
+        }
+        .brand-mark {
+            display: grid;
+            place-items: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            background: #4f46e5;
+            color: #fff;
+            font-weight: 800;
+        }
+        .nav-button {
+            display: flex;
+            width: 100%;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 12px;
+            color: #374151;
+            background: transparent;
+            text-align: left;
+        }
+        .nav-button:hover, .nav-button.active { background: #eef2ff; }
+        .status-card {
+            margin-top: 28px;
+            padding: 14px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            background: #fff;
+        }
+        .main { min-width: 0; }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            align-items: center;
+            padding: 22px 32px;
+            background: rgba(255, 255, 255, 0.82);
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .header h1 { margin: 0; font-size: 24px; }
+        .header p { margin: 4px 0 0; color: #6b7280; }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .content {
+            width: min(1120px, 100%);
+            padding: 28px 32px;
+        }
+        .panel {
+            margin-bottom: 18px;
+            padding: 20px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.92);
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+        }
+        .panel h2 {
+            margin: 0 0 16px;
+            font-size: 18px;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+        }
+        label {
+            display: block;
+            margin-bottom: 7px;
+            color: #374151;
+            font-size: 14px;
+            font-weight: 650;
+        }
+        input, textarea {
+            width: 100%;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            padding: 10px 11px;
+            background: #fff;
+        }
+        textarea { min-height: 84px; resize: vertical; }
+        .trace-info {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            padding: 13px;
+            border-radius: 8px;
+            background: #f9fafb;
+            font-size: 14px;
+        }
+        .muted { color: #6b7280; }
+        .mode-card {
+            min-height: 126px;
+            padding: 14px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            background: #fff;
+            text-align: left;
+        }
+        .mode-card:hover { border-color: #a5b4fc; }
+        .mode-card.selected {
+            border-color: #4f46e5;
+            background: #eef2ff;
+        }
+        .mode-card strong { display: block; margin-bottom: 4px; }
+        .mode-card span { display: block; color: #6b7280; font-size: 13px; }
+        .btn-primary { background: #4f46e5; color: #fff; padding: 10px 14px; }
+        .btn-success { background: #059669; color: #fff; padding: 10px 14px; }
+        .btn-warning { background: #d97706; color: #fff; padding: 10px 14px; }
+        .btn-danger { background: #dc2626; color: #fff; padding: 10px 14px; }
+        .btn-light { background: #e5e7eb; color: #111827; padding: 10px 14px; }
+        .progress {
+            width: 100%;
+            height: 12px;
+            overflow: hidden;
+            border-radius: 999px;
+            background: #e5e7eb;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 0;
+            background: linear-gradient(90deg, #4f46e5, #06b6d4);
+            transition: width 0.25s ease;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .stat {
+            padding: 12px;
+            border-radius: 8px;
+            background: #f9fafb;
+            text-align: center;
+        }
+        .stat strong { display: block; font-size: 24px; }
+        .step {
+            border-left: 4px solid #9ca3af;
+            border-radius: 8px;
+            background: #fff;
+            padding: 14px;
+            margin-bottom: 10px;
+        }
+        .step.completed { border-left-color: #059669; }
+        .step.running { border-left-color: #2563eb; }
+        .step.failed { border-left-color: #dc2626; }
+        .step.skipped { border-left-color: #6b7280; }
+        .step-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+        }
+        .badge {
+            display: inline-block;
+            border-radius: 999px;
+            padding: 4px 9px;
+            background: #e5e7eb;
+            color: #374151;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .badge.completed { background: #d1fae5; color: #065f46; }
+        .badge.running { background: #dbeafe; color: #1d4ed8; }
+        .badge.failed { background: #fee2e2; color: #991b1b; }
+        .compare {
+            display: none;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e5e7eb;
+        }
+        pre {
+            max-height: 220px;
+            overflow: auto;
+            margin: 0;
+            padding: 10px;
+            border-radius: 6px;
+            background: #f3f4f6;
+            white-space: pre-wrap;
+            font-size: 12px;
+        }
+        .hidden { display: none !important; }
+        .error {
+            display: none;
+            margin-bottom: 14px;
+            padding: 12px;
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            background: #fef2f2;
+            color: #991b1b;
+        }
+        @media (max-width: 860px) {
+            .shell { grid-template-columns: 1fr; }
+            .sidebar { border-right: 0; border-bottom: 1px solid #e5e7eb; }
+            .header { align-items: flex-start; flex-direction: column; padding: 20px; }
+            .content { padding: 20px; }
+            .grid-2, .grid-3, .stats, .compare { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-mark">R</div>
+                <div>
+                    <strong>Trace Replay</strong>
+                    <div class="muted">CortexTrace</div>
+                </div>
+            </div>
+            <button id="backButton" class="nav-button">&lt; Back to Dashboard</button>
+            <button class="nav-button active">Replay Configuration</button>
+            <div class="status-card">
+                <div class="muted">Replay Status</div>
+                <strong id="sideStatus">idle</strong>
+                <div id="sideProgress" class="muted">0%</div>
+            </div>
+        </aside>
+
+        <main class="main">
+            <header class="header">
+                <div>
+                    <h1>Trace Replay</h1>
+                    <p>Re-execute trace workflows and compare outputs.</p>
+                </div>
+                <div class="actions">
+                    <button id="startReplayButton" class="btn-primary hidden">Start Replay</button>
+                    <button id="pauseButton" class="btn-warning hidden">Pause</button>
+                    <button id="resumeButton" class="btn-success hidden">Resume</button>
+                    <button id="cancelButton" class="btn-danger hidden">Cancel</button>
+                </div>
+            </header>
+
+            <section class="content">
+                <div id="errorBox" class="error"></div>
+
+                <div id="tracePanel" class="panel">
+                    <h2>Select Trace</h2>
+                    <div class="grid-2">
+                        <div>
+                            <label for="traceIdInput">Trace ID</label>
+                            <input id="traceIdInput" type="text" placeholder="Enter trace ID">
+                        </div>
+                        <div id="traceInfo" class="trace-info hidden">
+                            <div><span class="muted">Events:</span> <strong id="eventCount"></strong></div>
+                            <div><span class="muted">Duration:</span> <strong id="duration"></strong></div>
+                            <div><span class="muted">Status:</span> <strong id="traceStatus"></strong></div>
+                            <div><span class="muted">Created:</span> <strong id="createdAt"></strong></div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 14px;">
+                        <button id="selectTraceButton" class="btn-primary" disabled>Select Trace</button>
+                    </div>
+                </div>
+
+                <div id="configPanel" class="panel hidden">
+                    <h2>Replay Configuration</h2>
+                    <div class="grid-3">
+                        <button class="mode-card selected" data-mode="dry_run">
+                            <strong>Dry Run</strong>
+                            <span>Simulated execution without side effects.</span>
+                        </button>
+                        <button class="mode-card" data-mode="live">
+                            <strong>Live</strong>
+                            <span>Real execution path. Use carefully.</span>
+                        </button>
+                        <button class="mode-card" data-mode="step_by_step">
+                            <strong>Step by Step</strong>
+                            <span>Create replay with manual step control.</span>
+                        </button>
+                    </div>
+                    <div class="grid-2" style="margin-top: 16px;">
+                        <div>
+                            <label for="skipStepsInput">Skip Steps</label>
+                            <input id="skipStepsInput" type="text" placeholder="e.g. 1,3,5">
+                        </div>
+                        <div>
+                            <label for="overridesInput">Override Configuration JSON</label>
+                            <textarea id="overridesInput" placeholder='{"temperature": 0.4}'></textarea>
+                        </div>
+                    </div>
+                    <div style="margin-top: 14px;">
+                        <button id="createReplayButton" class="btn-success">Create Replay</button>
+                    </div>
+                </div>
+
+                <div id="progressPanel" class="panel hidden">
+                    <h2>Execution Progress</h2>
+                    <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px;">
+                        <span class="muted">Overall Progress</span>
+                        <strong id="progressText">0 / 0</strong>
+                    </div>
+                    <div class="progress"><div id="progressFill" class="progress-fill"></div></div>
+                    <div class="stats">
+                        <div class="stat"><strong id="completedCount">0</strong><span class="muted">Completed</span></div>
+                        <div class="stat"><strong id="runningCount">0</strong><span class="muted">Running</span></div>
+                        <div class="stat"><strong id="failedCount">0</strong><span class="muted">Failed</span></div>
+                        <div class="stat"><strong id="skippedCount">0</strong><span class="muted">Skipped</span></div>
+                    </div>
+                </div>
+
+                <div id="stepsPanel" class="panel hidden">
+                    <h2>Execution Steps</h2>
+                    <div id="stepsList"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const state = {
+            traceId: '',
+            selectedTrace: '',
+            replayMode: 'dry_run',
+            executionId: '',
+            executionStatus: 'idle',
+            currentStep: 0,
+            totalSteps: 0,
+            progressPercentage: 0,
+            replaySteps: [],
+            pollingTimer: null
+        };
+
+        const el = {
+            backButton: document.getElementById('backButton'),
+            errorBox: document.getElementById('errorBox'),
+            tracePanel: document.getElementById('tracePanel'),
+            configPanel: document.getElementById('configPanel'),
+            progressPanel: document.getElementById('progressPanel'),
+            stepsPanel: document.getElementById('stepsPanel'),
+            traceIdInput: document.getElementById('traceIdInput'),
+            traceInfo: document.getElementById('traceInfo'),
+            eventCount: document.getElementById('eventCount'),
+            duration: document.getElementById('duration'),
+            traceStatus: document.getElementById('traceStatus'),
+            createdAt: document.getElementById('createdAt'),
+            selectTraceButton: document.getElementById('selectTraceButton'),
+            skipStepsInput: document.getElementById('skipStepsInput'),
+            overridesInput: document.getElementById('overridesInput'),
+            createReplayButton: document.getElementById('createReplayButton'),
+            startReplayButton: document.getElementById('startReplayButton'),
+            pauseButton: document.getElementById('pauseButton'),
+            resumeButton: document.getElementById('resumeButton'),
+            cancelButton: document.getElementById('cancelButton'),
+            sideStatus: document.getElementById('sideStatus'),
+            sideProgress: document.getElementById('sideProgress'),
+            progressText: document.getElementById('progressText'),
+            progressFill: document.getElementById('progressFill'),
+            completedCount: document.getElementById('completedCount'),
+            runningCount: document.getElementById('runningCount'),
+            failedCount: document.getElementById('failedCount'),
+            skippedCount: document.getElementById('skippedCount'),
+            stepsList: document.getElementById('stepsList')
+        };
+
+        function token() {
+            return localStorage.getItem('cortextrace_token') || localStorage.getItem('auth_token') || '';
+        }
+
+        function authHeaders(extra = {}) {
+            return { ...extra, Authorization: `Bearer ${token()}` };
+        }
+
+        function showError(message) {
+            el.errorBox.textContent = message;
+            el.errorBox.style.display = 'block';
+        }
+
+        function clearError() {
+            el.errorBox.textContent = '';
+            el.errorBox.style.display = 'none';
+        }
+
+        function requireAuth() {
+            if (!token()) {
+                window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+                return false;
+            }
+            return true;
+        }
+
+        async function api(path, options = {}) {
+            const response = await fetch(path, {
+                ...options,
+                headers: authHeaders(options.headers || {})
+            });
+            if (response.status === 401) {
+                window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+                throw new Error('Authentication required');
+            }
+            return response;
+        }
+
+        function setVisible(element, visible) {
+            element.classList.toggle('hidden', !visible);
+        }
+
+        function renderActions() {
+            setVisible(el.startReplayButton, Boolean(state.executionId) && state.executionStatus === 'pending');
+            setVisible(el.pauseButton, state.executionStatus === 'running');
+            setVisible(el.resumeButton, state.executionStatus === 'paused');
+            setVisible(el.cancelButton, state.executionStatus === 'running' || state.executionStatus === 'paused');
+            el.sideStatus.textContent = state.executionStatus || 'idle';
+            el.sideProgress.textContent = `${Math.round(state.progressPercentage || 0)}%`;
+        }
+
+        function renderProgress() {
+            el.progressText.textContent = `${state.currentStep || 0} / ${state.totalSteps || 0}`;
+            el.progressFill.style.width = `${Math.max(0, Math.min(100, state.progressPercentage || 0))}%`;
+            el.completedCount.textContent = state.replaySteps.filter(step => step.status === 'completed').length;
+            el.runningCount.textContent = state.replaySteps.filter(step => step.status === 'running').length;
+            el.failedCount.textContent = state.replaySteps.filter(step => step.status === 'failed').length;
+            el.skippedCount.textContent = state.replaySteps.filter(step => step.status === 'skipped').length;
+        }
+
+        function formatJson(value) {
+            try {
+                const parsed = typeof value === 'string' ? JSON.parse(value) : value;
+                return JSON.stringify(parsed, null, 2);
+            } catch {
+                return String(value ?? '');
+            }
+        }
+
+        function renderSteps() {
+            el.stepsList.innerHTML = '';
+            state.replaySteps.forEach(step => {
+                const row = document.createElement('div');
+                row.className = `step ${step.status || 'pending'}`;
+
+                const head = document.createElement('div');
+                head.className = 'step-head';
+                head.innerHTML = `
+                    <div>
+                        <strong>${Number(step.step_index) + 1}. ${step.span_id}</strong>
+                        <div class="muted">${step.action || 'execute'} · ${step.execution_time_ms || 0}ms</div>
+                    </div>
+                    <div>
+                        <span class="badge ${step.status || 'pending'}">${step.status || 'pending'}</span>
+                        <button class="btn-light compare-button" type="button">Compare</button>
+                    </div>
+                `;
+
+                const compare = document.createElement('div');
+                compare.className = 'compare';
+                compare.innerHTML = `
+                    <div><strong>Original</strong><pre>${formatJson(step.original_output)}</pre></div>
+                    <div><strong>Replay</strong><pre>${formatJson(step.replay_output)}</pre></div>
+                `;
+
+                head.querySelector('.compare-button').addEventListener('click', () => {
+                    compare.style.display = compare.style.display === 'grid' ? 'none' : 'grid';
+                });
+
+                row.appendChild(head);
+                row.appendChild(compare);
+                el.stepsList.appendChild(row);
+            });
+            setVisible(el.stepsPanel, state.replaySteps.length > 0);
+        }
+
+        async function loadTraceInfo(autoSelect = false) {
+            clearError();
+            const traceId = el.traceIdInput.value.trim();
+            state.traceId = traceId;
+            if (!traceId) {
+                setVisible(el.traceInfo, false);
+                el.selectTraceButton.disabled = true;
+                return;
+            }
+
+            try {
+                const response = await api(`/api/v1/trace/${encodeURIComponent(traceId)}`);
+                if (!response.ok) {
+                    setVisible(el.traceInfo, false);
+                    el.selectTraceButton.disabled = true;
+                    showError(`Trace lookup failed: ${await response.text()}`);
+                    return;
+                }
+
+                const events = await response.json();
+                const times = events
+                    .map(event => event.timestamp || event.created_at)
+                    .filter(Boolean)
+                    .map(value => new Date(value).getTime())
+                    .filter(value => !Number.isNaN(value));
+                const durationMs = times.length > 1 ? Math.max(...times) - Math.min(...times) : 0;
+
+                el.eventCount.textContent = events.length;
+                el.duration.textContent = durationMs ? `${(durationMs / 1000).toFixed(2)}s` : '0s';
+                el.traceStatus.textContent = events.some(event => event.status === 'error') ? 'has errors' : 'success';
+                el.createdAt.textContent = times.length ? new Date(Math.min(...times)).toLocaleString() : 'unknown';
+                setVisible(el.traceInfo, true);
+                el.selectTraceButton.disabled = false;
+
+                if (autoSelect) {
+                    selectTrace();
+                }
+            } catch (error) {
+                if (String(error.message) !== 'Authentication required') {
+                    showError(error.message);
+                }
+            }
+        }
+
+        function selectTrace() {
+            clearError();
+            state.selectedTrace = el.traceIdInput.value.trim();
+            if (!state.selectedTrace) return;
+            setVisible(el.tracePanel, false);
+            setVisible(el.configPanel, true);
+        }
+
+        function setReplayMode(mode) {
+            state.replayMode = mode;
+            document.querySelectorAll('.mode-card').forEach(card => {
+                card.classList.toggle('selected', card.dataset.mode === mode);
+            });
+        }
+
+        function parseSkipSteps() {
+            const value = el.skipStepsInput.value.trim();
+            if (!value) return [];
+            return value
+                .split(',')
+                .map(part => Number.parseInt(part.trim(), 10))
+                .filter(value => Number.isInteger(value) && value >= 0);
+        }
+
+        function parseOverrides() {
+            const value = el.overridesInput.value.trim();
+            if (!value) return null;
+            return JSON.parse(value);
+        }
+
+        async function createReplay() {
+            clearError();
+            try {
+                const response = await api('/api/v1/replay', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        trace_id: state.selectedTrace,
+                        mode: state.replayMode,
+                        skip_steps: parseSkipSteps(),
+                        overrides: parseOverrides()
+                    })
+                });
+                if (!response.ok) {
+                    showError(`Failed to create replay: ${await response.text()}`);
+                    return;
+                }
+
+                const execution = await response.json();
+                state.executionId = execution.id;
+                state.executionStatus = execution.status;
+                state.currentStep = execution.current_step || 0;
+                state.totalSteps = execution.total_steps || 0;
+                state.progressPercentage = state.totalSteps ? (state.currentStep / state.totalSteps) * 100 : 0;
+                setVisible(el.configPanel, false);
+                setVisible(el.progressPanel, true);
+                await loadReplaySteps();
+                renderActions();
+                renderProgress();
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        async function startReplay() {
+            clearError();
+            const response = await api(`/api/v1/replay/${state.executionId}/start`, { method: 'POST' });
+            if (!response.ok) {
+                showError(`Failed to start replay: ${await response.text()}`);
+                return;
+            }
+            state.executionStatus = 'running';
+            renderActions();
+            pollProgress();
+        }
+
+        async function loadReplaySteps() {
+            const response = await api(`/api/v1/replay/${state.executionId}`);
+            if (!response.ok) return;
+            const execution = await response.json();
+            state.executionStatus = execution.status;
+            state.currentStep = execution.current_step || 0;
+            state.totalSteps = execution.total_steps || 0;
+            state.replaySteps = execution.steps || [];
+            state.progressPercentage = state.totalSteps ? Math.round((state.currentStep / state.totalSteps) * 100) : 0;
+            renderSteps();
+            renderProgress();
+            renderActions();
+        }
+
+        async function updateProgress() {
+            const response = await api(`/api/v1/replay/${state.executionId}/progress`);
+            if (!response.ok) return;
+            const progress = await response.json();
+            state.executionStatus = progress.status;
+            state.currentStep = progress.current_step || 0;
+            state.totalSteps = progress.total_steps || 0;
+            state.progressPercentage = progress.progress_percentage || 0;
+            await loadReplaySteps();
+        }
+
+        function pollProgress() {
+            clearInterval(state.pollingTimer);
+            state.pollingTimer = setInterval(async () => {
+                await updateProgress();
+                if (['completed', 'failed', 'cancelled'].includes(state.executionStatus)) {
+                    clearInterval(state.pollingTimer);
+                }
+            }, 800);
+        }
+
+        async function controlReplay(action) {
+            clearError();
+            const response = await api(`/api/v1/replay/${state.executionId}/control`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action })
+            });
+            if (!response.ok) {
+                showError(`Replay control failed: ${await response.text()}`);
+                return;
+            }
+            await loadReplaySteps();
+        }
+
+        function init() {
+            if (!requireAuth()) return;
+            el.backButton.addEventListener('click', () => window.location.href = '/dashboard');
+            el.traceIdInput.addEventListener('input', () => loadTraceInfo(false));
+            el.selectTraceButton.addEventListener('click', selectTrace);
+            document.querySelectorAll('.mode-card').forEach(card => {
+                card.addEventListener('click', () => setReplayMode(card.dataset.mode));
+            });
+            el.createReplayButton.addEventListener('click', createReplay);
+            el.startReplayButton.addEventListener('click', startReplay);
+            el.pauseButton.addEventListener('click', () => controlReplay('pause'));
+            el.resumeButton.addEventListener('click', () => controlReplay('resume'));
+            el.cancelButton.addEventListener('click', () => controlReplay('cancel'));
+
+            const params = new URLSearchParams(window.location.search);
+            const traceId = params.get('trace_id');
+            if (traceId) {
+                el.traceIdInput.value = traceId;
+                loadTraceInfo(true);
+            }
+            renderActions();
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
